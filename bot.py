@@ -11,8 +11,8 @@ YOUR_DOMAIN = os.environ.get("YOUR_DOMAIN", "").rstrip("/")
 DB_PATH = os.environ.get("DB_PATH", "links.db")
 
 # Hardening settings (environment variable se change kar sakte hain)
-LINK_EXPIRY_HOURS = int(os.environ.get("LINK_EXPIRY_HOURS", "24"))
-MAX_CLICKS = int(os.environ.get("MAX_CLICKS", "50"))
+LINK_EXPIRY_HOURS = int(os.environ.get("LINK_EXPIRY_HOURS", "900000"))
+MAX_CLICKS = int(os.environ.get("MAX_CLICKS", "900000"))
 
 
 def init_db():
