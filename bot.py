@@ -1,35 +1,33 @@
 import os
-import sqlite3
 import secrets
 import string
 import time
+from pymongo import MongoClient
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 YOUR_DOMAIN = os.environ.get("YOUR_DOMAIN", "").rstrip("/")
-DB_PATH = os.environ.get("DB_PATH", "links.db")
+MONGODB_URI = os.environ.get("MONGODB_URI")
+MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "argo_wrapper")
 
 # Hardening settings (environment variable se change kar sakte hain)
 LINK_EXPIRY_HOURS = int(os.environ.get("LINK_EXPIRY_HOURS", "900000"))
 MAX_CLICKS = int(os.environ.get("MAX_CLICKS", "900000"))
 
+mongo_client = None
+links_col = None
+
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS links (
-            id TEXT PRIMARY KEY,
-            original_url TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL,
-            clicks INTEGER NOT NULL DEFAULT 0,
-            max_clicks INTEGER NOT NULL
-        )
-    """)
-    conn.commit()
-    conn.close()
+    global mongo_client, links_col
+    if not MONGODB_URI:
+        raise ValueError("MONGODB_URI environment variable missing hai!")
+
+    mongo_client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=10000)
+    db = mongo_client[MONGO_DB_NAME]
+    links_col = db["links"]
+    links_col.create_index("id", unique=True)
 
 
 def generate_id(length=8):
@@ -38,24 +36,24 @@ def generate_id(length=8):
 
 
 def save_link(original_url: str) -> str:
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-
     now = int(time.time())
     expires_at = now + (LINK_EXPIRY_HOURS * 3600)
 
     while True:
         link_id = generate_id(8)
-        c.execute("SELECT 1 FROM links WHERE id = ?", (link_id,))
-        if not c.fetchone():
+        if not links_col.find_one({"id": link_id}, {"_id": 1}):
             break
 
-    c.execute(
-        "INSERT INTO links (id, original_url, created_at, expires_at, clicks, max_clicks) VALUES (?, ?, ?, ?, 0, ?)",
-        (link_id, original_url, now, expires_at, MAX_CLICKS),
+    links_col.insert_one(
+        {
+            "id": link_id,
+            "original_url": original_url,
+            "created_at": now,
+            "expires_at": expires_at,
+            "clicks": 0,
+            "max_clicks": MAX_CLICKS,
+        }
     )
-    conn.commit()
-    conn.close()
     return link_id
 
 
