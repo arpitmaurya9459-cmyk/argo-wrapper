@@ -1,4 +1,5 @@
 import os
+import certifi
 import secrets
 import string
 import time
@@ -24,7 +25,13 @@ def init_db():
     if not MONGODB_URI:
         raise ValueError("MONGODB_URI environment variable missing hai!")
 
-    mongo_client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=10000)
+        mongo_client = MongoClient(
+        MONGODB_URI,
+        serverSelectionTimeoutMS=10000,
+        tls=True,
+        tlsCAFile=certifi.where(),
+        )
+        
     db = mongo_client[MONGO_DB_NAME]
     links_col = db["links"]
     links_col.create_index("id", unique=True)
