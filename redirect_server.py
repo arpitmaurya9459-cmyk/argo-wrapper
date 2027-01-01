@@ -7,8 +7,8 @@ from pymongo import MongoClient
 
 app = Flask(__name__)
 
-MONGODB_URI = os.environ.get("MONGODB_URI")
-MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "argo_wrapper")
+MONGODB_URI = (os.environ.get("MONGODB_URI") or "").strip().strip('"').strip("'")
+MONGO_DB_NAME = (os.environ.get("MONGO_DB_NAME") or "argo_wrapper").strip()
 
 # Rate-limiting settings: 1 IP se 60 sec mein max 10 requests
 RATE_LIMIT_WINDOW = 60
@@ -24,13 +24,14 @@ def init_db():
     if not MONGODB_URI:
         raise ValueError("MONGODB_URI environment variable missing hai!")
 
-        mongo_client = MongoClient(
+    mongo_client = MongoClient(
         MONGODB_URI,
         serverSelectionTimeoutMS=10000,
         tls=True,
         tlsCAFile=certifi.where(),
-        )
-        
+    )
+    mongo_client.admin.command("ping")
+
     db = mongo_client[MONGO_DB_NAME]
     links_col = db["links"]
     links_col.create_index("id", unique=True)
